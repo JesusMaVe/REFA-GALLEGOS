@@ -1,60 +1,96 @@
-# REFA-GALLEGOS 
+# REFA-GALLEGOS
 
-Bienvenido al repositorio oficial del sistema web para **Refaccionaria Gallegos**. Esta aplicación está diseñada para optimizar, automatizar y gestionar los procesos internos de la refaccionaria a través de una interfaz accesible y un backend eficiente.
+Sistema web para **Refaccionaria Gallegos**  -  optimiza y automatiza los procesos internos de la refaccionaria: inventario, pedidos, clientes y panel administrativo.
 
-## Tecnologías Utilizadas
+## Tecnologías
 
-Este proyecto está construido bajo un entorno de JavaScript, utilizando las siguientes herramientas:
+| Capa | Tecnología |
+|------|------------|
+| Backend | Node.js + Express |
+| Base de Datos | MongoDB (Mongoose) |
+| Frontend | HTML5, CSS, JavaScript vanilla |
+| Autenticación | JWT + bcrypt |
+| Pruebas E2E | Mocha + Chai + Selenium WebDriver |
 
-* **Backend:** Node.js 
-* **Gestor de Paquetes:** npm
-* **Frontend:** HTML5, CSS y JavaScript (Archivos estáticos)
+## Dependencias
+
+**Producción:** `express`, `mongoose`, `cors`, `bcrypt`, `jsonwebtoken`
+**Desarrollo:** `mocha`, `chai`, `selenium-webdriver`
+
+## Instalación y Ejecución
+
+```bash
+# 1. Clonar
+git clone <repo-url>
+cd REFA-GALLEGOS
+
+# 2. Instalar dependencias
+npm install
+
+# 3. Iniciar MongoDB (Docker)
+docker start <container_id>
+
+# 4. Sembrar base de datos (productos + admin)
+npm run seed
+
+# 5. Iniciar servidor
+npm start
+
+# 6. Abrir navegador en http://localhost:3000
+```
+
+### Credenciales predefinidas
+
+| Rol | Email | Contraseña |
+|-----|-------|------------|
+| Admin | cesafrapu@gmail.com | 12345 |
+
+## Pruebas
+
+```bash
+npm test              # Suite completo (18 pruebas E2E)
+npm run test:auth     # Solo autenticación
+npm run test:products # Solo productos
+npm run test:orders   # Solo pedidos
+```
 
 ## Estructura del Proyecto
 
-El repositorio tiene la siguiente estructura principal:
+```
+REFA-GALLEGOS/
+├── public/              # Frontend (HTML, CSS, JS)
+│   └── index.html       # SPA  -  interfaz de usuario
+├── server.js            # Backend  -  API REST + Middleware
+├── seed.js              # Población inicial de BD
+├── tests/               # Pruebas E2E (Mocha + Selenium)
+│   ├── pages/           # Page Objects (POM)
+│   ├── auth.test.js     # 5 pruebas de autenticación
+│   ├── products.test.js # 7 pruebas de productos
+│   └── orders.test.js   # 6 pruebas de pedidos
+├── docs/                # Documentación del proyecto
+│   ├── peticiones/      # Registro de peticiones de mantenimiento
+│   └── verificaciones/  # Verificaciones post-corrección
+├── PLAN-MANTENIMIENTO.md# Plan detallado de mantenimiento
+├── TESTS.md             # Plan de pruebas
+└── como-arreglarlo.md   # Análisis de hallazgos y soluciones
+```
 
-* **`/public`**: Contiene todos los archivos estáticos de la interfaz de usuario. Aquí se encuentra el `index.html` principal, junto con los estilos y scripts del lado del cliente.
-* **`server.js`**: Es el punto de entrada de la aplicación. Aquí se configura el servidor web, se definen las rutas principales y se maneja la lógica central del backend.
-* **`package.json`**: Archivo de configuración que gestiona las dependencias instaladas en el proyecto y los scripts de ejecución de Node.
+## Funcionalidades
 
-## Instalación y Ejecución Local
+- **Autenticación:** Registro, inicio de sesión con JWT, cierre de sesión
+- **Catálogo público:** Búsqueda y filtrado de productos
+- **Carrito de compras:** Agregar productos, cantidades, pago simulado
+- **Panel Admin:** CRUD de productos, gestión de pedidos, estadísticas, alertas de stock
+- **Seguridad:** Contraseñas hasheadas con bcrypt, rutas protegidas con JWT, validación de datos
 
-Para levantar este proyecto en tu entorno local, sigue estos pasos:
+## Equipo
 
-1.  **Clona el repositorio:**
-    ```bash
-    git clone [https://github.com/tu-usuario/REFA-GALLEGOS.git](https://github.com/tu-usuario/REFA-GALLEGOS.git)
-    ```
-
-2.  **Navega al directorio del proyecto:**
-    ```bash
-    cd REFA-GALLEGOS
-    ```
-
-3.  **Instala las dependencias:**
-    ```bash
-    npm install
-    ```
-
-4.  **Inicia el servidor:**
-    ```bash
-    node server.js
-    ```
-    *(Nota: Si configuraste un script de inicio, también puedes usar `npm start` o `npm run dev`)*
-
-5.  **Abre la aplicación:**
-    Ve a tu navegador web e ingresa a `http://localhost:3000` (o el puerto que hayas definido en el archivo `server.js`).
-
-## Equipo de Desarrollo
-
-Este sistema de software fue planificado y desarrollado en equipo por:
-
-* César (Frapu)
-* Jorge Cabrera
-* Daniel Huerta
-* Diego Gallegos
+| Nombre | Rol |
+|--------|-----|
+| ELIAS EDUARDO CARDONA RODRÍGUEZ | Backend / Seguridad |
+| JENNIFER ESPARZA CASTAÑEDA | Base de Datos / Infraestructura |
+| GUILLERMO NAVARRETE VALDIVIA | Backend / Validación |
+| JESÚS EMILIO MARENTES VEJAR | QA / Pruebas / Métricas |
+| FABIÁN HERRERA RODRÍGUEZ | Frontend / Full-stack |
 
 ---
-
-**Notas Adicionales:** *Asegúrate de configurar cualquier variable de entorno local (como conexiones a bases de datos de inventario) que el `server.js` pueda requerir antes de ejecutar la aplicación.*

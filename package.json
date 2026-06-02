@@ -5,7 +5,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "seed": "node seed.js",
+    "test": "mocha",
+    "test:auth": "mocha tests/auth.test.js",
+    "test:products": "mocha tests/products.test.js",
+    "test:orders": "mocha tests/orders.test.js",
+    "test:e2e": "mocha tests/**/*.test.js"
   },
   "keywords": [
     "refaccionaria",
@@ -17,11 +22,18 @@
   "author": "Equipo UAA (Cesar, Jorge, Diego, Daniel)",
   "license": "ISC",
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.0.3"
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "chai": "^6.2.2",
+    "mocha": "^11.7.5",
+    "selenium-webdriver": "^4.44.0"
   }
 }
