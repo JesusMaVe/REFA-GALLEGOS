@@ -2,20 +2,21 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const app = express();
 
 // --- CONFIGURACIÓN ---
 app.use(cors());
 
-// AUMENTAMOS EL LÍMITE DE DATOS A 50MB (Vital para subir imágenes grandes)
+const JWT_SECRET = process.env.JWT_SECRET || 'refaccionaria-gallegos-secret-2026';
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
-// Servir archivos estáticos (HTML, CSS, JS, Imágenes) desde la carpeta 'public'
 app.use(express.static('public'));
 
 // --- CONEXIÓN A MONGODB ---
-// Usa la variable de entorno en la nube, o la local si estás en tu PC
 const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/refaccionaria_gallegos';
 
 mongoose.connect(mongoUri)
@@ -56,6 +57,22 @@ const Producto = mongoose.model('Producto', ProductoSchema);
 const Usuario = mongoose.model('Usuario', UsuarioSchema);
 const Pedido = mongoose.model('Pedido', PedidoSchema);
 
+// --- MIDDLEWARE ---
+
+function requireAdmin(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return res.status(401).json({ mensaje: 'No autorizado' });
+    try {
+        const token = authHeader.split(' ')[1];
+        const decoded = jwt.verify(token, JWT_SECRET);
+        if (decoded.rol !== 'admin') return res.status(403).json({ mensaje: 'Acceso denegado' });
+        req.usuario = decoded;
+        next();
+    } catch {
+        res.status(401).json({ mensaje: 'Token inválido' });
+    }
+}
+
 // --- RUTAS DE API ---
 
 // 1. LOGIN
@@ -63,21 +80,25 @@ app.post('/api/login', async (req, res) => {
     const { email, password } = req.body;
     console.log(`🔍 Intento de login: ${email}`);
 
-    // Admin Maestro (Hardcoded para emergencia/seguridad básica)
-    if (email === 'cesafrapu@gmail.com' && password === '12345') {
-        console.log("✅ Acceso Admin concedido");
-        return res.json({ mensaje: 'Bienvenido Admin', rol: 'admin', nombre: 'Administrador', email: email });
-    }
-
     try {
-        const usuario = await Usuario.findOne({ email, password });
-        if (usuario) {
-            console.log("✅ Acceso Cliente concedido:", usuario.nombre);
-            res.json({ mensaje: 'Bienvenido', rol: 'cliente', nombre: usuario.nombre, email: usuario.email });
-        } else {
-            console.warn("⚠️ Credenciales incorrectas para:", email);
-            res.status(401).json({ mensaje: 'Credenciales incorrectas' });
+        const usuario = await Usuario.findOne({ email });
+        if (usuario && await bcrypt.compare(password, usuario.password)) {
+            const token = jwt.sign(
+                { email: usuario.email, rol: usuario.rol, nombre: usuario.nombre },
+                JWT_SECRET,
+                { expiresIn: '24h' }
+            );
+            console.log("✅ Acceso concedido:", usuario.nombre, `(${usuario.rol})`);
+            return res.json({
+                mensaje: usuario.rol === 'admin' ? 'Bienvenido Admin' : 'Bienvenido',
+                rol: usuario.rol,
+                nombre: usuario.nombre,
+                email: usuario.email,
+                token
+            });
         }
+        console.warn("⚠️ Credenciales incorrectas para:", email);
+        res.status(401).json({ mensaje: 'Credenciales incorrectas' });
     } catch (error) {
         console.error("❌ Error en login:", error);
         res.status(500).json({ mensaje: 'Error interno del servidor' });
@@ -87,6 +108,11 @@ app.post('/api/login', async (req, res) => {
 // 2. REGISTRO
 app.post('/api/registro', async (req, res) => {
     const { nombre, email, password } = req.body;
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!nombre || nombre.trim().length < 2) return res.status(400).json({ mensaje: 'Nombre muy corto' });
+    if (!emailRegex.test(email)) return res.status(400).json({ mensaje: 'Email inválido' });
+    if (!password || password.length < 6) return res.status(400).json({ mensaje: 'Contraseña debe tener al menos 6 caracteres' });
     
     try {
         const existente = await Usuario.findOne({ email });
@@ -94,7 +120,8 @@ app.post('/api/registro', async (req, res) => {
             return res.status(400).json({ mensaje: "El correo ya está registrado" });
         }
 
-        const nuevoUsuario = new Usuario({ nombre, email, password, rol: 'cliente' });
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const nuevoUsuario = new Usuario({ nombre, email, password: hashedPassword, rol: 'cliente' });
         await nuevoUsuario.save();
         res.json({ mensaje: "Cuenta creada exitosamente", usuario: nuevoUsuario });
     } catch (error) {
@@ -147,10 +174,10 @@ app.post('/api/pedidos', async (req, res) => {
     try {
         const nuevoPedido = new Pedido(req.body);
         
-        // Descontar stock
         if (req.body.items && req.body.items.length > 0) {
             for (const item of req.body.items) {
-                await Producto.updateOne({ nombre: item.nombre }, { $inc: { stock: -1 } });
+                const cantidad = item.cantidad || 1;
+                await Producto.updateOne({ _id: item._id }, { $inc: { stock: -cantidad } });
             }
         }
 
@@ -172,7 +199,7 @@ app.get('/api/mis-pedidos', async (req, res) => {
 });
 
 // 5. ADMIN DASHBOARD
-app.get('/api/admin/pedidos', async (req, res) => {
+app.get('/api/admin/pedidos', requireAdmin, async (req, res) => {
     try {
         const pedidos = await Pedido.find().sort({ fecha: -1 });
         res.json(pedidos);
@@ -181,7 +208,7 @@ app.get('/api/admin/pedidos', async (req, res) => {
     }
 });
 
-app.put('/api/admin/pedidos/:id', async (req, res) => {
+app.put('/api/admin/pedidos/:id', requireAdmin, async (req, res) => {
     try {
         await Pedido.findByIdAndUpdate(req.params.id, { estado: req.body.estado });
         res.json({ mensaje: "Estado actualizado" });
@@ -190,7 +217,7 @@ app.put('/api/admin/pedidos/:id', async (req, res) => {
     }
 });
 
-app.get('/api/admin/analisis', async (req, res) => {
+app.get('/api/admin/analisis', requireAdmin, async (req, res) => {
     try {
         const pedidos = await Pedido.find();
         let totalVentas = 0;

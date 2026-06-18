@@ -307,12 +307,36 @@
     <script>
         const API = '/api';
         let usuario = null; let carrito = []; let productosGlobal = []; let pedidosGlobal = [];
-        const DEFAULT_IMAGES = { 'Motor':'https://placehold.co/400?text=Motor', 'General':'https://placehold.co/400?text=Refaccion' };
+        const DEFAULT_IMAGES = {
+            'Motor':'https://placehold.co/400?text=Motor',
+            'General':'https://placehold.co/400?text=Refaccion',
+            'Frenos':'https://placehold.co/400?text=Frenos',
+            'Suspensión':'https://placehold.co/400?text=Suspension',
+            'Eléctrico':'https://placehold.co/400?text=Electrico',
+            'Refrigeración':'https://placehold.co/400?text=Refrigeracion',
+            'Filtros':'https://placehold.co/400?text=Filtros',
+            'Interior':'https://placehold.co/400?text=Interior',
+            'Iluminación':'https://placehold.co/400?text=Iluminacion',
+            'Encendido':'https://placehold.co/400?text=Encendido',
+            'Accesorios':'https://placehold.co/400?text=Accesorios',
+            'Lubricantes':'https://placehold.co/400?text=Lubricantes',
+            'Transmisión':'https://placehold.co/400?text=Transmision',
+            'Dirección':'https://placehold.co/400?text=Direccion',
+            'Sensor':'https://placehold.co/400?text=Sensor'
+        };
+
+        function authHeaders() {
+            return usuario && usuario.token
+                ? { 'Authorization': `Bearer ${usuario.token}`, 'Content-Type': 'application/json' }
+                : { 'Content-Type': 'application/json' };
+        }
 
         window.onload = () => {
-            const saved = localStorage.getItem('user_session');
-            if(saved) { usuario = JSON.parse(saved); actualizarUI(); } else { document.getElementById('menu-guest').classList.remove('hidden'); }
-            cargarProductos();
+            try {
+                const saved = localStorage.getItem('user_session');
+                if(saved) { usuario = JSON.parse(saved); actualizarUI(); } else { document.getElementById('menu-guest').classList.remove('hidden'); }
+                cargarProductos();
+            } catch(e) { console.error(e); }
         };
 
         function abrirModal(id) { document.getElementById(id).classList.remove('hidden'); }
@@ -323,6 +347,12 @@
         function mostrarPagina(id) { ocultarVistas(); document.getElementById(id).classList.remove('hidden'); }
         function verDashboard() { ocultarVistas(); document.getElementById('view-admin').classList.remove('hidden'); cargarDatosAdmin(); }
 
+        function imageSrc(p) {
+            if (p.imagen && p.imagen.startsWith('data:')) return p.imagen;
+            if (p.imagen && !p.imagen.startsWith('data:') && !p.imagen.startsWith('http')) return DEFAULT_IMAGES[p.categoria] || DEFAULT_IMAGES['General'];
+            return p.imagen || DEFAULT_IMAGES[p.categoria] || DEFAULT_IMAGES['General'];
+        }
+
         function actualizarUI() {
             document.getElementById('menu-guest').classList.add('hidden'); document.getElementById('menu-cliente').classList.add('hidden'); document.getElementById('menu-admin').classList.add('hidden');
             if(usuario.rol === 'admin') { document.getElementById('menu-admin').classList.remove('hidden'); verDashboard(); }
@@ -330,28 +360,51 @@
         }
         function logout() { localStorage.removeItem('user_session'); location.reload(); }
 
-        /* DATA */
         const convertBase64 = (file) => new Promise((resolve, reject) => { const fr = new FileReader(); fr.readAsDataURL(file); fr.onload = () => resolve(fr.result); fr.onerror = error => reject(error); });
-        async function cargarProductos() { try { const res = await fetch(`${API}/productos`); if(res.ok) { productosGlobal = await res.json(); renderizarCatalogo(productosGlobal); } } catch(e) { console.log(e); } }
+
+        async function cargarProductos() {
+            try {
+                const res = await fetch(`${API}/productos`);
+                if(res.ok) { productosGlobal = await res.json(); renderizarCatalogo(productosGlobal); }
+            } catch(e) { mostrarToast("Error al cargar productos"); }
+        }
 
         function renderizarCatalogo(lista) {
-            const cont = document.getElementById('catalogo'); cont.innerHTML = '';
-            lista.forEach(p => {
-                let imgSrc = (p.imagen && p.imagen.startsWith('data:')) ? p.imagen : (DEFAULT_IMAGES[p.categoria] || DEFAULT_IMAGES['General']);
-                let btn = `<button onclick="abrirModal('modal-login')" style="width:100%; padding:8px; background:#555; color:white; border:none; border-radius:20px; cursor:pointer;">Login</button>`;
-                if(usuario && usuario.rol === 'cliente') btn = p.stock > 0 ? `<button class="btn-highlight" style="width:100%; padding:8px; border:none; border-radius:20px; cursor:pointer; color:white;" onclick="agregarCarrito('${p.nombre}', ${p.precio_venta})">AGREGAR</button>` : `<button disabled style="width:100%; padding:8px; background:#ccc; border:none; border-radius:20px; cursor:not-allowed;">AGOTADO</button>`;
-                cont.innerHTML += `<div class="card"><div class="card-img-top"><img src="${imgSrc}" onerror="this.src='${DEFAULT_IMAGES['General']}'"></div><div class="card-body"><div class="card-title">${p.nombre}</div><div class="card-price">$${p.precio_venta}</div>${btn}</div></div>`;
-            });
+            try {
+                const cont = document.getElementById('catalogo'); cont.innerHTML = '';
+                lista.forEach(p => {
+                    let imgSrc = imageSrc(p);
+                    let btn = `<button onclick="abrirModal('modal-login')" style="width:100%; padding:8px; background:#555; color:white; border:none; border-radius:20px; cursor:pointer;">Login</button>`;
+                    if(usuario && usuario.rol === 'cliente') btn = p.stock > 0
+                        ? `<button class="btn-highlight" style="width:100%; padding:8px; border:none; border-radius:20px; cursor:pointer; color:white;" onclick="agregarCarrito('${p._id}','${p.nombre.replace(/'/g, "\\'")}', ${p.precio_venta})">AGREGAR</button>`
+                        : `<button disabled style="width:100%; padding:8px; background:#ccc; border:none; border-radius:20px; cursor:not-allowed;">AGOTADO</button>`;
+                    cont.innerHTML += `<div class="card"><div class="card-img-top"><img src="${imgSrc}" onerror="this.src='${DEFAULT_IMAGES['General']}'"></div><div class="card-body"><div class="card-title">${p.nombre}</div><div class="card-price">$${p.precio_venta}</div>${btn}</div></div>`;
+                });
+            } catch(e) { mostrarToast("Error al mostrar catálogo"); }
         }
-        function filtrarProductos() { const txt = document.getElementById('buscador').value.toLowerCase(); renderizarCatalogo(productosGlobal.filter(p => p.nombre.toLowerCase().includes(txt))); }
 
-        /* ADMIN: ARREGLO CRÍTICO DE TICKET */
+        function filtrarProductos() {
+            try {
+                const txt = document.getElementById('buscador').value.toLowerCase();
+                renderizarCatalogo(productosGlobal.filter(p => p.nombre.toLowerCase().includes(txt)));
+            } catch(e) { /* silencioso */ }
+        }
+
         async function cargarDatosAdmin() {
             try {
-                const [resStats, resProds, resOrders] = await Promise.all([fetch(`${API}/admin/analisis`), fetch(`${API}/productos`), fetch(`${API}/admin/pedidos`)]);
-                const stats = await resStats.json(); document.getElementById('stat-ventas').innerText = `$${stats.totalVentas.toFixed(2)}`; document.getElementById('stat-pedidos').innerText = stats.cantidadPedidos;
-                
-                const prods = await resProds.json(); const tbodyP = document.querySelector('#productos-table tbody'); tbodyP.innerHTML = '';
+                const headers = authHeaders();
+                const [resStats, resProds, resOrders] = await Promise.all([
+                    fetch(`${API}/admin/analisis`, { headers }),
+                    fetch(`${API}/productos`),
+                    fetch(`${API}/admin/pedidos`, { headers })
+                ]);
+                if (!resStats.ok || !resOrders.ok) { mostrarToast("Error de autenticación admin"); return; }
+                const stats = await resStats.json();
+                document.getElementById('stat-ventas').innerText = `$${stats.totalVentas.toFixed(2)}`;
+                document.getElementById('stat-pedidos').innerText = stats.cantidadPedidos;
+
+                const prods = await resProds.json();
+                const tbodyP = document.querySelector('#productos-table tbody'); tbodyP.innerHTML = '';
                 let alerts = 0; const ac = document.getElementById('stock-alerts-container'); ac.innerHTML='';
                 prods.forEach(p => {
                     if(p.stock<=5) { alerts++; ac.innerHTML+=`<div class="stock-alert-item"><i class="fas fa-exclamation-circle"></i> ${p.nombre} (${p.stock})</div>`; }
@@ -359,100 +412,195 @@
                 });
                 document.getElementById('stat-alertas').innerText = alerts;
 
-                pedidosGlobal = await resOrders.json(); // Variable global vital para el ticket
+                pedidosGlobal = await resOrders.json();
                 const tbodyO = document.querySelector('#admin-table tbody'); tbodyO.innerHTML = '';
                 pedidosGlobal.forEach(o => {
-                    // BOTON DE TICKET AGREGADO
                     tbodyO.innerHTML += `<tr><td>#${o._id.slice(-4)}<br><small>${o.cliente_nombre}</small></td><td>$${o.total}</td><td><select class="status-select" onchange="cambiarEstado('${o._id}', this.value)"><option value="registrado" ${o.estado=='registrado'?'selected':''}>Registrado</option><option value="enviado" ${o.estado=='enviado'?'selected':''}>Enviado</option><option value="entregado" ${o.estado=='entregado'?'selected':''}>Entregado</option></select></td><td><button class="action-btn btn-view" onclick="verDetalleTicket('${o._id}')" title="Ver Ticket"><i class="fas fa-receipt"></i></button></td></tr>`;
                 });
-            } catch(e) { console.error(e); }
+            } catch(e) { mostrarToast("Error al cargar dashboard"); }
         }
 
-        // ... (CRUD, AUTH se mantienen) ...
         async function procesarYGuardarProducto() {
-            const fileInput = document.getElementById('new-imagen-file'); let img = "";
-            if(fileInput.files.length > 0) img = await convertBase64(fileInput.files[0]);
-            const body = { nombre: document.getElementById('new-nombre').value, marca: document.getElementById('new-marca').value, categoria: document.getElementById('new-categoria').value, imagen: img, precio_venta: parseFloat(document.getElementById('new-precio').value), stock: parseInt(document.getElementById('new-stock').value) };
-            await fetch(`${API}/productos`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-            alert("OK"); cerrarModales(); cargarDatosAdmin();
+            try {
+                const nombre = document.getElementById('new-nombre').value.trim();
+                const precio = parseFloat(document.getElementById('new-precio').value);
+                const stock = parseInt(document.getElementById('new-stock').value);
+                if (!nombre) return alert('El nombre es obligatorio');
+                if (isNaN(precio) || precio <= 0) return alert('Precio inválido');
+                if (isNaN(stock) || stock < 0) return alert('Stock inválido');
+
+                const fileInput = document.getElementById('new-imagen-file');
+                let img = "";
+                if(fileInput.files.length > 0) img = await convertBase64(fileInput.files[0]);
+                const body = { nombre, marca: document.getElementById('new-marca').value.trim(), categoria: document.getElementById('new-categoria').value, imagen: img, precio_venta: precio, stock };
+                const res = await fetch(`${API}/productos`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+                if(!res.ok) throw new Error(await res.text());
+                alert("OK"); cerrarModales(); cargarDatosAdmin();
+            } catch(e) { alert("Error al guardar: " + e.message); }
         }
+
         function abrirEdicion(id) {
-            const p = productosGlobal.find(x => x._id === id); if(!p) return;
-            document.getElementById('edit-id').value = p._id; document.getElementById('edit-nombre').value = p.nombre; document.getElementById('edit-marca').value = p.marca; document.getElementById('edit-categoria').value = p.categoria; document.getElementById('edit-imagen-base64').value = p.imagen || ""; document.getElementById('edit-precio').value = p.precio_venta; document.getElementById('edit-stock').value = p.stock;
-            abrirModal('modal-editar-producto');
+            try {
+                const p = productosGlobal.find(x => x._id === id); if(!p) return;
+                document.getElementById('edit-id').value = p._id;
+                document.getElementById('edit-nombre').value = p.nombre;
+                document.getElementById('edit-marca').value = p.marca;
+                document.getElementById('edit-categoria').value = p.categoria;
+                document.getElementById('edit-imagen-base64').value = p.imagen || "";
+                document.getElementById('edit-precio').value = p.precio_venta;
+                document.getElementById('edit-stock').value = p.stock;
+                abrirModal('modal-editar-producto');
+            } catch(e) { mostrarToast("Error al abrir edición"); }
         }
+
         async function procesarYEditarProducto() {
-            const id = document.getElementById('edit-id').value; const fileInput = document.getElementById('edit-imagen-file');
-            let img = document.getElementById('edit-imagen-base64').value;
-            if(fileInput.files.length > 0) img = await convertBase64(fileInput.files[0]);
-            const body = { nombre: document.getElementById('edit-nombre').value, marca: document.getElementById('edit-marca').value, categoria: document.getElementById('edit-categoria').value, imagen: img, precio_venta: parseFloat(document.getElementById('edit-precio').value), stock: parseInt(document.getElementById('edit-stock').value) };
-            await fetch(`${API}/productos/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-            alert("OK"); cerrarModales(); cargarDatosAdmin(); cargarProductos();
+            try {
+                const nombre = document.getElementById('edit-nombre').value.trim();
+                const precio = parseFloat(document.getElementById('edit-precio').value);
+                const stock = parseInt(document.getElementById('edit-stock').value);
+                if (!nombre) return alert('El nombre es obligatorio');
+                if (isNaN(precio) || precio <= 0) return alert('Precio inválido');
+                if (isNaN(stock) || stock < 0) return alert('Stock inválido');
+
+                const id = document.getElementById('edit-id').value;
+                const fileInput = document.getElementById('edit-imagen-file');
+                let img = document.getElementById('edit-imagen-base64').value;
+                if(fileInput.files.length > 0) img = await convertBase64(fileInput.files[0]);
+                const body = { nombre, marca: document.getElementById('edit-marca').value.trim(), categoria: document.getElementById('edit-categoria').value, imagen: img, precio_venta: precio, stock };
+                const res = await fetch(`${API}/productos/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+                if(!res.ok) throw new Error(await res.text());
+                alert("OK"); cerrarModales(); cargarDatosAdmin(); cargarProductos();
+            } catch(e) { alert("Error al actualizar: " + e.message); }
         }
-        async function eliminarProducto(id) { if(confirm("Eliminar?")) { await fetch(`${API}/productos/${id}`, { method:'DELETE' }); cargarDatosAdmin(); cargarProductos(); } }
-        async function cambiarEstado(id, val) { await fetch(`${API}/admin/pedidos/${id}`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({estado: val}) }); }
+
+        async function eliminarProducto(id) {
+            try {
+                if(!confirm("Eliminar?")) return;
+                const res = await fetch(`${API}/productos/${id}`, { method:'DELETE' });
+                if(!res.ok) throw new Error(await res.text());
+                cargarDatosAdmin(); cargarProductos();
+            } catch(e) { mostrarToast("Error al eliminar"); }
+        }
+
+        async function cambiarEstado(id, val) {
+            try {
+                await fetch(`${API}/admin/pedidos/${id}`, { method:'PUT', headers: authHeaders(), body: JSON.stringify({estado: val}) });
+            } catch(e) { mostrarToast("Error al cambiar estado"); }
+        }
 
         async function login() {
-            const email = document.getElementById('login-email').value; const pass = document.getElementById('login-pass').value;
-            try { const res = await fetch(`${API}/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, password: pass}) }); const data = await res.json(); if(res.ok) { usuario = { nombre: data.nombre, email: data.email, rol: data.rol }; localStorage.setItem('user_session', JSON.stringify(usuario)); cerrarModales(); actualizarUI(); cargarProductos(); } else alert(data.mensaje); } catch(e) { alert("Error de conexión"); }
+            const email = document.getElementById('login-email').value;
+            const pass = document.getElementById('login-pass').value;
+            try {
+                const res = await fetch(`${API}/login`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, password: pass}) });
+                const data = await res.json();
+                if(res.ok) {
+                    usuario = { nombre: data.nombre, email: data.email, rol: data.rol, token: data.token };
+                    localStorage.setItem('user_session', JSON.stringify(usuario));
+                    cerrarModales(); actualizarUI(); cargarProductos();
+                } else alert(data.mensaje);
+            } catch(e) { alert("Error de conexión"); }
         }
+
         async function registrar() {
-            const body = { nombre: document.getElementById('reg-nombre').value, email: document.getElementById('reg-email').value, password: document.getElementById('reg-pass').value };
-            const res = await fetch(`${API}/registro`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-            if(res.ok) { alert("Registrado"); cerrarModales(); abrirModal('modal-login'); } else alert("Error");
+            try {
+                const body = { nombre: document.getElementById('reg-nombre').value, email: document.getElementById('reg-email').value, password: document.getElementById('reg-pass').value };
+                const res = await fetch(`${API}/registro`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+                const data = await res.json();
+                if(res.ok) { alert("Registrado"); cerrarModales(); abrirModal('modal-login'); }
+                else alert(data.mensaje || "Error");
+            } catch(e) { alert("Error de conexión"); }
         }
 
-        function agregarCarrito(n, p) { carrito.push({nombre:n, precio:p}); document.getElementById('cart-counter').innerText = carrito.length; mostrarToast("Producto agregado"); }
-        function eliminarDelCarrito(i) { carrito.splice(i, 1); document.getElementById('cart-counter').innerText = carrito.length; verCarrito(); }
-        function verCarrito() { 
-            const l = document.getElementById('lista-items-carrito'); l.innerHTML=''; let t=0; 
-            carrito.forEach((i,idx) => { t+=i.precio; l.innerHTML+=`<div style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #eee;"><span>${i.nombre}</span><span>$${i.precio} <button style="color:red; background:none; border:none; cursor:pointer;" onclick="eliminarDelCarrito(${idx})"><i class="fas fa-trash"></i></button></span></div>`; });
-            document.getElementById('total-carrito').innerText = `$${t.toFixed(2)}`; abrirModal('modal-carrito'); 
+        function agregarCarrito(id, nombre, precio) {
+            try {
+                const existente = carrito.find(i => i._id === id);
+                if (existente) {
+                    existente.cantidad++;
+                } else {
+                    carrito.push({_id: id, nombre, precio, cantidad: 1});
+                }
+                document.getElementById('cart-counter').innerText = carrito.reduce((s,i) => s + i.cantidad, 0);
+                mostrarToast("Producto agregado");
+            } catch(e) { mostrarToast("Error al agregar"); }
         }
 
-        // --- PAGO SIMULADO ---
+        function eliminarDelCarrito(i) {
+            try {
+                carrito.splice(i, 1);
+                document.getElementById('cart-counter').innerText = carrito.reduce((s,item) => s + item.cantidad, 0);
+                verCarrito();
+            } catch(e) { /* silencioso */ }
+        }
+
+        function verCarrito() {
+            try {
+                const l = document.getElementById('lista-items-carrito'); l.innerHTML=''; let t=0;
+                carrito.forEach((i,idx) => {
+                    const subtotal = i.precio * (i.cantidad || 1);
+                    t += subtotal;
+                    l.innerHTML+=`<div style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #eee;"><span>${i.nombre} x${i.cantidad||1}</span><span>$${subtotal.toFixed(2)} <button style="color:red; background:none; border:none; cursor:pointer;" onclick="eliminarDelCarrito(${idx})"><i class="fas fa-trash"></i></button></span></div>`;
+                });
+                document.getElementById('total-carrito').innerText = `$${t.toFixed(2)}`; abrirModal('modal-carrito');
+            } catch(e) { mostrarToast("Error al mostrar carrito"); }
+        }
+
         async function pagar() {
             if(carrito.length===0) return alert("Vacio");
             const btn=document.getElementById('btn-pagar'); btn.disabled=true; btn.innerHTML='<i class="fas fa-circle-notch fa-spin"></i> Procesando...';
             setTimeout(async () => {
-                const t = parseFloat(document.getElementById('total-carrito').innerText.replace('$',''));
-                const res = await fetch(`${API}/pedidos`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cliente_email:usuario.email, cliente_nombre:usuario.nombre, total:t, items:carrito}) });
-                const data = await res.json();
-                if(data.id) { 
-                    // Guardamos un pedido local temporal para mostrar ticket inmediato
-                    const np = { _id: data.id, fecha: new Date(), total: t, items: [...carrito] }; 
-                    carrito=[]; document.getElementById('cart-counter').innerText=0; 
-                    cerrarModales(); mostrarTicket(np); 
-                }
+                try {
+                    const t = parseFloat(document.getElementById('total-carrito').innerText.replace('$',''));
+                    const res = await fetch(`${API}/pedidos`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({cliente_email:usuario.email, cliente_nombre:usuario.nombre, total:t, items:carrito}) });
+                    const data = await res.json();
+                    if(data.id) {
+                        const np = { _id: data.id, fecha: new Date(), total: t, items: [...carrito] };
+                        carrito=[]; document.getElementById('cart-counter').innerText=0;
+                        cerrarModales(); mostrarTicket(np);
+                    } else { alert(data.mensaje || "Error"); }
+                } catch(e) { alert("Error al procesar pago"); }
                 btn.disabled=false; btn.innerText='PAGAR AHORA';
             }, 2000);
         }
 
         function mostrarTicket(pedido) {
-            const fecha = pedido.fecha ? new Date(pedido.fecha).toLocaleString() : new Date().toLocaleString();
-            const idDisplay = pedido._id ? pedido._id.slice(-8).toUpperCase() : 'NUEVO';
-            document.getElementById('ticket-fecha').innerText = fecha; document.getElementById('ticket-id').innerText = idDisplay; document.getElementById('ticket-total').innerText = `$${pedido.total.toFixed(2)}`;
-            const lista = document.getElementById('ticket-items'); lista.innerHTML = '';
-            
-            // Safe check
-            if(pedido.items && Array.isArray(pedido.items)){
-                const itemsMap = {}; pedido.items.forEach(item => { if(!itemsMap[item.nombre]) itemsMap[item.nombre] = { count: 0, precio: item.precio }; itemsMap[item.nombre].count++; });
-                for (const [nombre, datos] of Object.entries(itemsMap)) { const importe = datos.count * datos.precio; lista.innerHTML += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span style="width:10%; text-align:center;">${datos.count}</span><span style="width:60%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${nombre}</span><span style="width:25%; text-align:right;">$${importe.toFixed(2)}</span></div>`; }
-            }
-            abrirModal('modal-ticket');
+            try {
+                const fecha = pedido.fecha ? new Date(pedido.fecha).toLocaleString() : new Date().toLocaleString();
+                const idDisplay = pedido._id ? pedido._id.slice(-8).toUpperCase() : 'NUEVO';
+                document.getElementById('ticket-fecha').innerText = fecha;
+                document.getElementById('ticket-id').innerText = idDisplay;
+                document.getElementById('ticket-total').innerText = `$${pedido.total.toFixed(2)}`;
+                const lista = document.getElementById('ticket-items'); lista.innerHTML = '';
+                if(pedido.items && Array.isArray(pedido.items)){
+                    pedido.items.forEach(item => {
+                        const cant = item.cantidad || 1;
+                        const imp = item.precio * cant;
+                        lista.innerHTML += `<div style="display:flex; justify-content:space-between; margin-bottom:3px;"><span style="width:10%; text-align:center;">${cant}</span><span style="width:60%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.nombre}</span><span style="width:25%; text-align:right;">$${imp.toFixed(2)}</span></div>`;
+                    });
+                }
+                abrirModal('modal-ticket');
+            } catch(e) { mostrarToast("Error al mostrar ticket"); }
         }
-        function verDetalleTicket(id) { const p = pedidosGlobal.find(x => x._id === id); if(p) mostrarTicket(p); else alert("Pedido no encontrado"); }
+
+        function verDetalleTicket(id) {
+            try {
+                const p = pedidosGlobal.find(x => x._id === id);
+                if(p) mostrarTicket(p); else alert("Pedido no encontrado");
+            } catch(e) { mostrarToast("Error al ver ticket"); }
+        }
 
         async function verMisPedidos() {
-            irAHome(); ocultarVistas(); document.getElementById('view-orders').classList.remove('hidden');
-            const res = await fetch(`${API}/mis-pedidos?email=${usuario.email}`);
-            pedidosGlobal = await res.json(); // Vital para tickets
-            const l = document.getElementById('orders-list'); l.innerHTML='';
-            pedidosGlobal.forEach(o => { l.innerHTML+=`
-            <div class="order-card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                <div><strong>Pedido #${o._id.slice(-4)}</strong> <br> Estado: ${o.estado.toUpperCase()} | Total: $${o.total}</div>
-                <button class="action-btn btn-view" style="width:auto; padding:0 15px;" onclick="verDetalleTicket('${o._id}')"><i class="fas fa-receipt"></i> Ver Ticket</button>
-            </div>`; });
+            try {
+                irAHome(); ocultarVistas(); document.getElementById('view-orders').classList.remove('hidden');
+                const res = await fetch(`${API}/mis-pedidos?email=${usuario.email}`);
+                pedidosGlobal = await res.json();
+                const l = document.getElementById('orders-list'); l.innerHTML='';
+                pedidosGlobal.forEach(o => { l.innerHTML+=`
+                <div class="order-card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <div><strong>Pedido #${o._id.slice(-4)}</strong> <br> Estado: ${o.estado.toUpperCase()} | Total: $${o.total}</div>
+                    <button class="action-btn btn-view" style="width:auto; padding:0 15px;" onclick="verDetalleTicket('${o._id}')"><i class="fas fa-receipt"></i> Ver Ticket</button>
+                </div>`; });
+            } catch(e) { mostrarToast("Error al cargar pedidos"); }
         }
     </script>
 </body>
